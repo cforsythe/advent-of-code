@@ -2,3 +2,5 @@ data
 .env
 __pycache__
 .git
+.deploy
+docker-compose.override.yml

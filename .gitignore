@@ -10,3 +10,7 @@ data/**
 !data/*/day*/solution.py
 
 __pycache__/
+
+# Host-specific deployment (network, deploy key)
+docker-compose.override.yml
+.deploy/
