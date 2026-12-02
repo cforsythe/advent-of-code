@@ -1,0 +1,7 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+httpx==0.28.1
+# Handy libraries available to your solutions
+numpy==2.1.3
+networkx==3.4.2
+sympy==1.13.3

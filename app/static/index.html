@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AoC Workbench</title>
+<style>
+  :root {
+    --bg: #0f0f23; --panel: #15152e; --panel-2: #1c1c3a; --border: #2c2c55;
+    --text: #cccccc; --muted: #8a8aa8; --accent: #00cc00; --gold: #ffff66;
+    --err: #ff6b6b; --code-bg: #10101a; --link: #009900;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  a { color: var(--link); }
+  a:hover { color: #99ff99; }
+
+  #app { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+    border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; color: var(--accent); text-shadow: 0 0 4px var(--accent); }
+  select { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; }
+  #days { display: flex; gap: 4px; flex-wrap: wrap; }
+  .day-btn { min-width: 40px; padding: 2px 6px; position: relative; }
+  .day-btn.active { border-color: var(--gold); color: var(--gold); }
+  .day-btn .stars { color: var(--gold); font-size: 10px; display: block; line-height: 1; height: 10px; }
+  #status { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: 0; }
+  #puzzle { overflow: auto; padding: 12px 20px; border-right: 1px solid var(--border); }
+  #puzzle h2 { color: #fff; font-size: 15px; }
+  #puzzle em { color: #fff; font-style: normal; text-shadow: 0 0 5px #fff; }
+  #puzzle code { background: var(--code-bg); border: 1px solid #333340; padding: 0 2px; }
+  #puzzle pre { background: var(--code-bg); border: 1px solid #333340; padding: 8px; overflow: auto; }
+  #puzzle pre code { border: 0; padding: 0; }
+  #puzzle .answer { color: var(--gold); }
+  .puzzle-actions { display: flex; gap: 8px; align-items: center; margin: 8px 0 16px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 12px; }
+
+  #work { display: grid; grid-template-rows: auto minmax(200px, 1fr) auto; min-height: 0; }
+  #editor-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border);
+    color: var(--muted); font-size: 12px; }
+  #editor { min-height: 0; }
+  #bottom { border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; min-height: 0; max-height: 45vh; }
+  #example-pane, #output-pane { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; }
+  #example-pane { border-right: 1px solid var(--border); }
+  label { color: var(--muted); font-size: 12px; }
+  textarea, input[type=text] { background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 6px; }
+  textarea { resize: vertical; min-height: 120px; flex: 1; white-space: pre; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .result-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; padding: 6px 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+  .result-row .label { color: var(--muted); font-size: 12px; }
+  .result-row .result { font-size: 18px; color: var(--gold); word-break: break-all; }
+  .result-row .meta { grid-column: 2 / 4; color: var(--muted); font-size: 12px; }
+  .result-row .meta:empty { display: none; }
+  #logs .section { color: var(--muted); }
+  .pass { color: var(--accent); } .fail { color: var(--err); }
+  #logs { flex: 1; overflow: auto; margin: 0; padding: 6px; background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 4px; min-height: 80px; font-size: 12px; white-space: pre-wrap; }
+  #logs .stderr { color: var(--err); }
+  #empty { padding: 40px; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
+    #puzzle { border-right: 0; border-bottom: 1px solid var(--border); }
+    #bottom { grid-template-columns: 1fr; max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>AoC Workbench</h1>
+    <select id="year" aria-label="Year"></select>
+    <div id="days"></div>
+    <span id="status"></span>
+  </header>
+  <main>
+    <section id="puzzle"><div id="empty">Pick a day above.</div></section>
+    <section id="work">
+      <div id="editor-bar">solution.py: define part1(data) and part2(data); return the answer</div>
+      <div id="editor"></div>
+      <div id="bottom">
+        <div id="example-pane">
+          <label for="example">Example input</label>
+          <textarea id="example" spellcheck="false"></textarea>
+          <div class="row">
+            <label for="expected1">Expected: part 1</label>
+            <input type="text" id="expected1" size="10" spellcheck="false">
+            <label for="expected2">part 2</label>
+            <input type="text" id="expected2" size="10" spellcheck="false">
+          </div>
+        </div>
+        <div id="output-pane">
+          <div class="row">
+            <button id="run-example" title="Ctrl/Cmd+Enter">▶ Example</button>
+            <button id="run-input" class="primary" title="Ctrl/Cmd+Shift+Enter">▶ Real input</button>
+            <a id="submit-link" target="_blank" rel="noopener">Submit on site ↗</a>
+            <button id="push" title="Commit this day's solution.py and push to GitHub">⇪ Push</button>
+          </div>
+          <div class="result-row" id="row1">
+            <span class="label">Part 1</span><span class="result">–</span><button class="copy" disabled>Copy</button>
+            <span class="meta"></span>
+          </div>
+          <div class="result-row" id="row2">
+            <span class="label">Part 2</span><span class="result">–</span><button class="copy" disabled>Copy</button>
+            <span class="meta"></span>
+          </div>
+          <pre id="logs"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+<script>
+const MONACO_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/";
+const $ = (id) => document.getElementById(id);
+const state = { year: null, day: null, data: null, dirty: false, saveTimer: null, running: false };
+let editor = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+  return body;
+}
+
+function setStatus(msg, isError = false) {
+  $("status").textContent = msg;
+  $("status").style.color = isError ? "var(--err)" : "";
+}
+
+// ---------- editor ----------
+window.MonacoEnvironment = {
+  getWorkerUrl: () => "data:text/javascript;charset=utf-8," + encodeURIComponent(
+    `self.MonacoEnvironment={baseUrl:'${MONACO_BASE}'};importScripts('${MONACO_BASE}vs/base/worker/workerMain.min.js');`)
+};
+require.config({ paths: { vs: MONACO_BASE + "vs" } });
+const editorReady = new Promise((resolve) => require(["vs/editor/editor.main"], () => {
+  editor = monaco.editor.create($("editor"), {
+    language: "python", theme: "vs-dark", automaticLayout: true, fontSize: 14,
+    minimap: { enabled: false }, scrollBeyondLastLine: false, tabSize: 4,
+  });
+  editor.onDidChangeModelContent(markDirty);
+  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => run("example"));
+  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => run("input"));
+  resolve();
+}));
+
+// ---------- persistence ----------
+function currentSolution() {
+  return { code: editor.getValue(), example: $("example").value, expected1: $("expected1").value, expected2: $("expected2").value };
+}
+
+function markDirty() {
+  if (!state.data || state.loading) return;
+  state.dirty = true;
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(save, 800);
+}
+
+async function save() {
+  if (!state.dirty || !state.data) return;
+  clearTimeout(state.saveTimer);
+  state.dirty = false;
+  try {
+    await api(`/api/day/${state.year}/${state.day}`, { method: "PUT", body: JSON.stringify(currentSolution()) });
+    setStatus("Saved");
+  } catch (e) { setStatus("Save failed: " + e.message, true); state.dirty = true; }
+}
+
+// ---------- navigation ----------
+async function loadYears() {
+  const { years, session_set, contact_set } = await api("/api/years");
+  $("year").innerHTML = years.map((y) => `<option>${y}</option>`).join("");
+  if (!session_set) setStatus("AOC_SESSION not set on the server", true);
+  else if (!contact_set) setStatus("Tip: set AOC_CONTACT so AoC knows who to contact");
+  const [y, d] = location.hash.slice(1).split("/").map(Number);
+  state.year = years.includes(y) ? y : years[0];
+  $("year").value = state.year;
+  await loadCalendar(d);
+}
+
+async function loadCalendar(selectDay) {
+  $("days").innerHTML = "";
+  setStatus("Loading calendar…");
+  try {
+    const { days } = await api(`/api/calendar/${state.year}`);
+    $("days").innerHTML = days.map((d) =>
+      `<button class="day-btn" data-day="${d.day}" title="${escapeHtml(d.title || "Day " + d.day)}">` +
+      `${d.day}<span class="stars">${"★".repeat(d.stars)}</span></button>`).join("");
+    setStatus(days.length ? "" : "No puzzles unlocked yet for this year");
+    if (selectDay && days.some((d) => d.day === selectDay)) loadDay(selectDay);
+  } catch (e) { setStatus(e.message, true); }
+}
+
+async function loadDay(day) {
+  await save();
+  state.day = day;
+  location.hash = `${state.year}/${day}`;
+  document.querySelectorAll(".day-btn").forEach((b) => b.classList.toggle("active", +b.dataset.day === day));
+  setStatus(`Loading day ${day}…`);
+  try {
+    state.data = await api(`/api/day/${state.year}/${day}`);
+    renderPuzzle();
+    await editorReady;
+    showSolution();
+    clearOutput();
+    setStatus("");
+  } catch (e) { setStatus(e.message, true); }
+}
+
+async function refreshPuzzle() {
+  await save();
+  setStatus("Refreshing from adventofcode.com…");
+  try {
+    const fresh = await api(`/api/day/${state.year}/${state.day}/refresh`, { method: "POST" });
+    state.data.articles = fresh.articles;
+    state.data.answers = fresh.answers;
+    renderPuzzle();
+    updateSubmitLink();
+    loadCalendarStarsQuietly();
+    setStatus("Refreshed");
+  } catch (e) { setStatus(e.message, true); }
+}
+
+async function loadCalendarStarsQuietly() {
+  try {
+    const { days } = await api(`/api/calendar/${state.year}`);
+    days.forEach((d) => {
+      const el = document.querySelector(`.day-btn[data-day="${d.day}"] .stars`);
+      if (el) el.textContent = "★".repeat(d.stars);
+    });
+  } catch {}
+}
+
+function renderPuzzle() {
+  const { articles, answers, url } = state.data;
+  let html = "";
+  articles.forEach((a, i) => {
+    html += a;
+    if (answers[i]) html += `<p>Your answer: <code class="answer">${escapeHtml(answers[i])}</code></p>`;
+  });
+  html += `<div class="puzzle-actions">
+    <a href="${url}" target="_blank" rel="noopener">Open on adventofcode.com ↗</a>
+    <a href="${url}/input" target="_blank" rel="noopener">Raw input ↗</a>
+    <button id="refresh">↻ Refresh puzzle</button>
+    ${articles.length < 2 ? '<span class="hint">Solved part 1? Refresh to load part 2.</span>' : ""}
+  </div>`;
+  $("puzzle").innerHTML = html;
+  $("puzzle").scrollTop = 0;
+  $("refresh").onclick = refreshPuzzle;
+}
+
+function showSolution() {
+  const d = state.data;
+  state.loading = true;
+  editor.setValue(d.code);
+  $("example").value = d.example;
+  $("expected1").value = d.expected1;
+  $("expected2").value = d.expected2;
+  state.loading = false;
+  updateSubmitLink();
+}
+
+// The part you're working on is the first one without a submitted answer.
+function activePart() { return state.data.answers.length >= 1 ? 2 : 1; }
+
+function updateSubmitLink() {
+  $("submit-link").href = state.data.url + (activePart() === 2 ? "#part2" : "");
+}
+
+// ---------- running ----------
+function setRow(part, result, metaHtml = "", copyable = false) {
+  const row = $("row" + part);
+  row.querySelector(".result").textContent = result;
+  row.querySelector(".meta").innerHTML = metaHtml;
+  row.querySelector(".copy").disabled = !copyable;
+}
+
+function clearOutput() {
+  setRow(1, "–");
+  setRow(2, "–");
+  $("logs").textContent = "";
+}
+
+async function run(target) {
+  if (!state.data || state.running) return;
+  state.running = true;
+  $("run-example").disabled = $("run-input").disabled = true;
+  clearTimeout(state.saveTimer);
+  state.dirty = false;
+  setRow(1, "running…");
+  setRow(2, "running…");
+  $("logs").textContent = "";
+  try {
+    const r = await api(`/api/day/${state.year}/${state.day}/run`, {
+      method: "POST", body: JSON.stringify({ ...currentSolution(), target }),
+    });
+    let logs = escapeHtml(r.stdout);
+    for (const part of [1, 2]) {
+      const p = r.parts[part];
+      if (!p) {
+        setRow(part, r.timed_out ? "timed out" : "error", r.timed_out ? `killed after ${r.timeout}s` : "");
+        continue;
+      }
+      const hasResult = p.result != null;
+      const bits = [target === "example" ? "example" : "real input"];
+      if (p.elapsed != null) bits.push(formatTime(p.elapsed));
+      const expected = $("expected" + part).value.trim();
+      setRow(part, hasResult ? p.result : (p.error ? "error" : "None"),
+        escapeHtml(bits.join(" · ")) +
+        (p.match === true ? ' · <span class="pass">✓ matches expected</span>' : "") +
+        (p.match === false ? ` · <span class="fail">✗ expected ${escapeHtml(expected)}</span>` : ""),
+        hasResult);
+      if (p.stdout || p.error) {
+        logs += `<span class="section">── part ${part} ──\n</span>` + escapeHtml(p.stdout) +
+          (p.error ? `<span class="stderr">${escapeHtml(p.error)}</span>` : "");
+      }
+    }
+    if (r.stderr) logs += `<span class="stderr">${escapeHtml(r.stderr)}</span>`;
+    $("logs").innerHTML = logs;
+    const answer = r.parts[activePart()]?.result;
+    if (target === "input" && answer != null) copyText(answer);
+  } catch (e) {
+    setRow(1, "error");
+    setRow(2, "error");
+    $("logs").innerHTML = `<span class="stderr">${escapeHtml(e.message)}</span>`;
+  } finally {
+    state.running = false;
+    $("run-example").disabled = $("run-input").disabled = false;
+  }
+}
+
+async function push() {
+  if (!state.data) return;
+  clearTimeout(state.saveTimer);
+  state.dirty = false;
+  $("push").disabled = true;
+  setStatus("Pushing to GitHub…");
+  try {
+    const r = await api(`/api/day/${state.year}/${state.day}/push`, { method: "POST", body: JSON.stringify(currentSolution()) });
+    setStatus(r.message);
+  } catch (e) { setStatus(e.message, true); }
+  finally { $("push").disabled = false; }
+}
+
+// navigator.clipboard only exists on https/localhost, so fall back for plain-http LAN access.
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => setStatus("Copied answer"), () => {});
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { if (document.execCommand("copy")) setStatus("Copied answer"); } catch {}
+  ta.remove();
+}
+
+function formatTime(s) { return s < 1 ? `${(s * 1000).toFixed(1)} ms` : `${s.toFixed(2)} s`; }
+function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// ---------- wiring ----------
+$("year").onchange = async (e) => { await save(); state.year = +e.target.value; state.day = null; state.data = null; loadCalendar(); };
+$("days").onclick = (e) => { const b = e.target.closest(".day-btn"); if (b) loadDay(+b.dataset.day); };
+$("example").oninput = markDirty;
+$("expected1").oninput = markDirty;
+$("expected2").oninput = markDirty;
+$("run-example").onclick = () => run("example");
+$("run-input").onclick = () => run("input");
+$("push").onclick = push;
+document.querySelectorAll(".result-row .copy").forEach((b) =>
+  b.onclick = () => copyText(b.parentElement.querySelector(".result").textContent));
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("#editor")) return; // Monaco has its own bindings
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); run(e.shiftKey ? "input" : "example"); }
+});
+window.addEventListener("beforeunload", () => { if (state.dirty) save(); });
+
+loadYears().catch((e) => setStatus(e.message, true));
+</script>
+</body>
+</html>

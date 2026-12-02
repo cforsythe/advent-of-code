@@ -1,0 +1,14 @@
+services:
+  aoc:
+    build: .
+    container_name: aoc-workbench
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      # The whole repo, so the Push button can commit; solutions live in ./data.
+      - .:/repo
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256

@@ -1,0 +1,12 @@
+# Secrets
+.env
+
+# Per AoC's FAQ, puzzle content isn't ours to publish: keep inputs, puzzle text,
+# examples (copied from the puzzle) and their expected answers out of the repo.
+# Only solution.py files are committed.
+data/**
+!data/*/
+!data/*/day*/
+!data/*/day*/solution.py
+
+__pycache__/
