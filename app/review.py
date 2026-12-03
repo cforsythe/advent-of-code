@@ -4,6 +4,7 @@ import asyncio
 import html
 import os
 import re
+import tempfile
 
 CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "claude")
 MAX_ERROR = 2000
@@ -40,9 +41,17 @@ def build_prompt(puzzle: dict, code: str, results: dict) -> str:
 
 
 async def run_claude(prompt: str, timeout: float) -> str:
+    # --safe-mode: no CLAUDE.md, plugins, hooks or MCP servers from the host's setup.
+    # An empty cwd keeps any project files nearby out of the context too.
+    with tempfile.TemporaryDirectory(prefix="aoc-review-") as cwd:
+        return await _run(prompt, timeout, cwd)
+
+
+async def _run(prompt: str, timeout: float, cwd: str) -> str:
     try:
         proc = await asyncio.create_subprocess_exec(
-            CLAUDE_BIN, "-p", "--tools", "", "--no-session-persistence",
+            CLAUDE_BIN, "-p", "--safe-mode", "--tools", "", "--no-session-persistence",
+            cwd=cwd,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,

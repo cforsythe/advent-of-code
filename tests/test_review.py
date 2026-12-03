@@ -43,8 +43,18 @@ async def test_run_claude_returns_stdout(tmp_path, monkeypatch):
     out = await review.run_claude("PROMPT-MARKER", 5)
     assert out == "## Review\nok"
     args, _, stdin = log.read_text().rpartition("|")
-    assert args.split("|") == ["-p", "--tools", "", "--no-session-persistence"]
+    assert args.split("|") == ["-p", "--safe-mode", "--tools", "", "--no-session-persistence"]
     assert stdin == "PROMPT-MARKER"
+
+
+async def test_run_claude_runs_in_empty_dir(tmp_path, monkeypatch):
+    # No CLAUDE.md/AGENTS.md or repo around the CLI: it gets only the prompt.
+    log = tmp_path / "log"
+    fake_claude(tmp_path, monkeypatch, f'cat > /dev/null\n{{ pwd; ls -A; }} > {log}\necho ok\n')
+    await review.run_claude("p", 5)
+    cwd, *entries = log.read_text().splitlines()
+    assert entries == []
+    assert Path(cwd).resolve() != Path.cwd().resolve()
 
 
 async def test_run_claude_nonzero_exit(tmp_path, monkeypatch):
