@@ -18,11 +18,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from app.review import ReviewError, build_prompt, run_claude
+
 DATA_DIR = Path(os.environ.get("AOC_DATA_DIR", "/data"))
 SESSION = os.environ.get("AOC_SESSION", "").strip()
 CONTACT = os.environ.get("AOC_CONTACT", "").strip()
 PASSWORD = os.environ.get("APP_PASSWORD", "")
 RUN_TIMEOUT = float(os.environ.get("RUN_TIMEOUT", "60"))
+REVIEW_TIMEOUT = float(os.environ.get("REVIEW_TIMEOUT", "180"))
 MAX_OUTPUT = 100_000
 BASE = "https://adventofcode.com"
 USER_AGENT = f"aoc-workbench (self-hosted personal tool; contact: {CONTACT or 'unset'})"
@@ -339,6 +342,22 @@ async def git_remote(repo: Path) -> tuple[list[str], str, dict]:
     helper = '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
     config = ["-c", "credential.helper=", "-c", f"credential.helper={helper}"]
     return config, f"https://github.com/{match.group(1)}.git", {"GITHUB_TOKEN": token}
+
+
+class ReviewBody(SolutionBody):
+    results: dict = {}  # last run's {"1": {"result", "elapsed"}, ...}, if any
+
+
+@app.post("/api/day/{year}/{day}/review")
+async def review_solution(year: int, day: int, body: ReviewBody):
+    day_dir = check_day(year, day)
+    save_solution(day_dir, body)
+    puzzle = await get_puzzle(day_dir, year, day)
+    try:
+        review = await run_claude(build_prompt(puzzle, body.code, body.results), REVIEW_TIMEOUT)
+    except ReviewError as e:
+        raise HTTPException(502, str(e))
+    return {"review": review}
 
 
 @app.post("/api/day/{year}/{day}/push")
