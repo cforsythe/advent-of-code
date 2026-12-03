@@ -14,3 +14,7 @@ __pycache__/
 # Host-specific deployment (network, deploy key)
 docker-compose.override.yml
 .deploy/
+
+# Local planning docs and agent scratch
+docs/superpowers/
+.superpowers/

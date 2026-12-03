@@ -39,6 +39,11 @@ Solutions are saved as plain files in `data/<year>/dayNN/solution.py`.
 Puzzle text and inputs are cached in the same folder, so each one is downloaded only once.
 After you solve part 1 on the site, click **↻ Refresh puzzle** to load part 2.
 
+**✎ Review** sends the puzzle, your `solution.py` and your last real-input answers to
+Claude Code (`claude -p`, with no tools) and shows its review in the Review tab.
+Locally it uses your own `claude` login. In Docker, run `claude setup-token` once on any machine
+where you're logged in and put the token in `.env` as `CLAUDE_CODE_OAUTH_TOKEN`.
+
 **⇪ Push** commits that day's `solution.py` ("2026 day 1"), rebases onto anything pushed
 from elsewhere, and pushes. Only `solution.py` files are tracked: inputs, puzzle text and
 examples are AoC's content and stay out of the public repo.
